@@ -1,0 +1,27 @@
+# Level 0 — AssaultCube recon
+Game version: 1.3.0.2
+Process: ac_client.exe (32-bit)
+
+## Local player pointer
+ac_client.exe + 0x17E0A8   → 4-byte pointer to the local player object
+Backups (same object): ac_client.exe + 0x18AC00, ac_client.exe + 0x195404
+
+## Player struct (from player base = [ac_client.exe + 0x17E0A8])
+0x000  ptr       vtable (points into ac_client.exe)
+0x004  float[3]  eye/head position (x, y, z)
+0x028  float[3]  feet position (x, y, z)  — eye z − feet z ≈ 4.5 standing
+0x034  float     yaw? 2
+0x038  float     pitch?
+0x0EC  int       health
+0x0F0  int       armor
+0x104  int[9]    reserve ammo per weapon (pistol 0x108, rifle 0x11C)
+0x128  int[9]    magazine per weapon     (pistol 0x12C, rifle 0x140)
+
+
+
+0x12C   int[?]   mag array (pistol = 0x12C, rifle = 0x140)
+
+## How I found them
+- Ammo: value scan → "what writes" (dec [eax], no offset) → "what accesses" ([esi+14])current/p
+- Pointer scan on ammo, rescanned across 3 restarts
+- Kept the shortest ac_client.exe paths; three statics share final offset +140 → all point to the player

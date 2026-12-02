@@ -1,11 +1,14 @@
 // Includes
+#include <errhandlingapi.h>
 #include <handleapi.h>
+#include <memoryapi.h>
 #include <minwindef.h>
 #include <windows.h>
 #include <tlhelp32.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
+#include <winnt.h>
 #include "offsets.h"
 
 DWORD find_pid(const char *exe_name) {
@@ -48,7 +51,16 @@ uintptr_t find_module_base(DWORD pid, const char *module_name) {
     CloseHandle(hSnapshot);
     return 0;
 }
+struct PlayerValues {
+    int health;
+    int armor;
 
+};
+BOOL read_player_int(HANDLE hProc, uintptr_t player, uintptr_t offset, int *out) {
+    uintptr_t addr = player + offset;
+    BOOL ok = ReadProcessMemory(hProc,(LPCVOID)addr, out, sizeof(*out), NULL);
+    return ok;
+}
 
 int main(void) {
     DWORD gamePID = find_pid("ac_client.exe");
@@ -63,5 +75,23 @@ int main(void) {
         return 1;
     }
     printf("Base: 0x%lx\n", (unsigned long)base);
+
+    HANDLE GameProcess = OpenProcess(PROCESS_VM_READ, FALSE, gamePID);
+    if (GameProcess == NULL) {
+        printf("Error getting handle. %lu\n", GetLastError());
+        return 1;
+    }
+    printf("Handle opened.\n");
+    uintptr_t player_ptr_addr = base + LOCAL_PLAYER_PTR;
+    uint32_t player;
+    BOOL ok = ReadProcessMemory(GameProcess, (LPCVOID)player_ptr_addr, &player, sizeof(player), NULL);
+
+    int health;
+    BOOL ok2 = ok && read_player_int(GameProcess, player, HEALTH_OFFSET, &health);
+    printf("ok: %d, ok2: %d\n", ok, ok2);
+    if (ok2)
+        printf("Health:%d\n", health);
+
+    CloseHandle(GameProcess);
     return 0;
 }
